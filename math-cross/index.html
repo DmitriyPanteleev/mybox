@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" id="themeColorMeta" content="#f3f5f8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Кроссворд">
+<title>Математический кроссворд</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" id="appleIcon" sizes="180x180" href="./icon.svg">
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --surface: #ffffff;
+    --text: #161a22;
+    --text-muted: #5e6675;
+    --border: #cfd5e0;
+    --wall: #dde2eb;
+
+    --cell-given-bg: #e9edf4;
+    --cell-given-text: #161a22;
+    --cell-op-bg: #f5f7fa;
+    --cell-op-text: #4c5566;
+    --cell-input-bg: #ffffff;
+    --cell-input-border: #b6c0d1;
+    --cell-input-text: #1d4ed8;
+
+    --cell-peer-bg: #edf3ff;
+    --cell-sel-bg: #d9e7ff;
+    --cell-sel-ring: #2563eb;
+
+    --err-bg: #fde8e8;
+    --err-text: #b91c1c;
+    --err-ring: #dc2626;
+
+    --win-bg: #dcfce7;
+    --win-text: #15803d;
+    --win-ring: #16a34a;
+
+    --btn-bg: #ffffff;
+    --btn-active: #e2e8f0;
+    --btn-primary-bg: #1f2937;
+    --btn-primary-text: #ffffff;
+    --btn-primary-active: #374151;
+  }
+
+  [data-theme="dark"] {
+    --bg: #000000;
+    --surface: #0c0e12;
+    --text: #d6dbe3;
+    --text-muted: #7a8291;
+    --border: #252a34;
+    --wall: #000000;
+
+    --cell-given-bg: #181c24;
+    --cell-given-text: #cfd5df;
+    --cell-op-bg: #0d1015;
+    --cell-op-text: #7e8798;
+    --cell-input-bg: #101319;
+    --cell-input-border: #3a4354;
+    --cell-input-text: #7cb3ff;
+
+    --cell-peer-bg: #141c2b;
+    --cell-sel-bg: #1a2942;
+    --cell-sel-ring: #5294ff;
+
+    --err-bg: #2e1215;
+    --err-text: #f28b82;
+    --err-ring: #c94a4a;
+
+    --win-bg: #0e2618;
+    --win-text: #6dd58c;
+    --win-ring: #2e854d;
+
+    --btn-bg: #12151c;
+    --btn-active: #202632;
+    --btn-primary-bg: #283142;
+    --btn-primary-text: #e5eaf2;
+    --btn-primary-active: #374359;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Top controls */
+  .topbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 6px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .ctrl-group {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+    max-width: 130px;
+  }
+
+  .field label {
+    font-size: 10px;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding-left: 2px;
+  }
+
+  .field select {
+    height: 34px;
+    width: 100%;
+    padding: 0 22px 0 8px;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    color: var(--text);
+    background-color: var(--btn-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+                      linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+    background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+
+  .field select:focus-visible {
+    border-color: var(--cell-sel-ring);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--btn-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .btn:active {
+    background: var(--btn-active);
+  }
+
+  .btn-icon {
+    width: 34px;
+    padding: 0;
+  }
+
+  .btn-icon svg {
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .btn-primary {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border-color: transparent;
+  }
+
+  .btn-primary:active {
+    background: var(--btn-primary-active);
+  }
+
+  /* Status bar */
+  .statusbar {
+    height: 28px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--bg);
+    flex-shrink: 0;
+    text-align: center;
+  }
+
+  .statusbar.error {
+    color: var(--err-text);
+  }
+
+  .statusbar.win {
+    color: var(--win-text);
+    font-weight: 700;
+  }
+
+  /* Board stage */
+  .stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px 8px;
+    overflow: hidden;
+  }
+
+  .board {
+    display: grid;
+    gap: 1px;
+    background: var(--wall);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    --cell: 32px;
+    --font: 15px;
+  }
+
+  .cell {
+    width: var(--cell);
+    height: var(--cell);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font);
+    line-height: 1;
+    position: relative;
+  }
+
+  .cell.wall {
+    background: var(--wall);
+  }
+
+  .cell.op {
+    background: var(--cell-op-bg);
+    color: var(--cell-op-text);
+    font-weight: 600;
+  }
+
+  .cell.given {
+    background: var(--cell-given-bg);
+    color: var(--cell-given-text);
+    font-weight: 700;
+  }
+
+  .cell.editable {
+    background: var(--cell-input-bg);
+    color: var(--cell-input-text);
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px var(--cell-input-border);
+  }
+
+  .cell.peer.given,
+  .cell.peer.op,
+  .cell.peer.editable {
+    background: var(--cell-peer-bg);
+  }
+
+  .cell.selected {
+    background: var(--cell-sel-bg) !important;
+    box-shadow: inset 0 0 0 2px var(--cell-sel-ring) !important;
+    z-index: 2;
+  }
+
+  .cell.error {
+    background: var(--err-bg) !important;
+    color: var(--err-text) !important;
+    box-shadow: inset 0 0 0 1.5px var(--err-ring);
+  }
+
+  .cell.error.selected {
+    box-shadow: inset 0 0 0 2px var(--err-ring) !important;
+  }
+
+  .cell.solved {
+    background: var(--win-bg) !important;
+    color: var(--win-text) !important;
+    box-shadow: inset 0 0 0 1px var(--win-ring);
+  }
+
+  .cell.len3 {
+    font-size: calc(var(--font) * 0.78);
+  }
+
+  /* Keypad */
+  .keypad-wrap {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0;
+  }
+
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    max-width: 460px;
+    margin: 0 auto;
+  }
+
+  .key {
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--btn-bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 19px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .key:active {
+    background: var(--btn-active);
+  }
+
+  .key-del {
+    grid-column: span 2;
+    font-size: 14px;
+    font-weight: 600;
+    gap: 6px;
+    color: var(--text-muted);
+  }
+
+  .key-del svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (max-height: 620px) {
+    .topbar { padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 5px; }
+    .field select, .btn { height: 30px; font-size: 12px; }
+    .btn-icon { width: 30px; }
+    .statusbar { height: 24px; font-size: 12px; }
+    .keypad-wrap { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+    .key { height: 38px; font-size: 17px; }
+  }
+
+  @media (max-width: 350px) {
+    .btn-new-label-full { display: none; }
+    .btn-new-label-short { display: inline; }
+  }
+
+  @media (min-width: 351px) {
+    .btn-new-label-full { display: inline; }
+    .btn-new-label-short { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="ctrl-group">
+      <div class="field">
+        <label for="sizeSelect">Размер</label>
+        <select id="sizeSelect" aria-label="Размер сетки">
+          <option value="small">Маленький</option>
+          <option value="medium" selected>Средний</option>
+          <option value="large">Большой</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="diffSelect">Сложность</label>
+        <select id="diffSelect" aria-label="Сложность">
+          <option value="easy">Лёгкий</option>
+          <option value="medium" selected>Средний</option>
+          <option value="hard">Сложный</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="themeBtn" class="btn btn-icon" type="button" aria-label="Переключить тему" title="Сменить тему"></button>
+      <button id="newGameBtn" class="btn btn-primary" type="button">
+        <span class="btn-new-label-full">Новая игра</span>
+        <span class="btn-new-label-short">Новая</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="statusBar" class="statusbar" role="status" aria-live="polite"></div>
+
+  <main id="stage" class="stage">
+    <div id="board" class="board" role="grid" aria-label="Математический кроссворд"></div>
+  </main>
+
+  <footer class="keypad-wrap">
+    <div id="keypad" class="keypad" aria-label="Цифровая клавиатура">
+      <button class="key" type="button" data-key="1">1</button>
+      <button class="key" type="button" data-key="2">2</button>
+      <button class="key" type="button" data-key="3">3</button>
+      <button class="key" type="button" data-key="4">4</button>
+      <button class="key" type="button" data-key="5">5</button>
+      <button class="key" type="button" data-key="6">6</button>
+      <button class="key" type="button" data-key="7">7</button>
+      <button class="key" type="button" data-key="8">8</button>
+      <button class="key" type="button" data-key="9">9</button>
+      <button class="key" type="button" data-key="0">0</button>
+      <button class="key key-del" type="button" data-key="back" aria-label="Стереть">
+        <svg viewBox="0 0 24 24"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+        <span>Стереть</span>
+      </button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const OP_SYMBOL = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  const OPS = ['+', '-', '*', '/'];
+
+  const SIZE_CONFIG = {
+    small:  { minEq: 6,  maxEq: 8,  dims: [9, 11],  maxNum: 60 },
+    medium: { minEq: 12, maxEq: 18, dims: [13, 15], maxNum: 80 },
+    large:  { minEq: 28, maxEq: 36, dims: [17, 19], maxNum: 99 }
+  };
+
+  const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/></svg>';
+  const ICON_MOON = '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+  const sizeSelect = document.getElementById('sizeSelect');
+  const diffSelect = document.getElementById('diffSelect');
+  const themeBtn = document.getElementById('themeBtn');
+  const themeColorMeta = document.getElementById('themeColorMeta');
+  const newGameBtn = document.getElementById('newGameBtn');
+  const statusBar = document.getElementById('statusBar');
+  const stageEl = document.getElementById('stage');
+  const boardEl = document.getElementById('board');
+  const keypadEl = document.getElementById('keypad');
+
+  let puzzle = null;
+  let selectedKey = null;
+  let userValues = new Map();
+  let errorKeys = new Set();
+  let cellEls = new Map();
+  let isSolved = false;
+  let theme = 'light';
+
+  // Generate crisp 180x180 PNG apple-touch-icon so iOS Home Screen shows a sharp icon
+  function initAppleTouchIcon() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 180;
+      c.height = 180;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#181c24';
+      ctx.fillRect(0, 0, 180, 180);
+
+      const cells = [
+        [24, 24, '+', '#ffffff', '#181c24'],
+        [94, 24, '−', '#252b37', '#d6dbe3'],
+        [24, 94, '×', '#252b37', '#d6dbe3'],
+        [94, 94, '=', '#2563eb', '#ffffff']
+      ];
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 44px -apple-system, BlinkMacSystemFont, sans-serif';
+
+      for (const [x, y, sym, bg, fg] of cells) {
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.roundRect(x, y, 62, 62, 12);
+        ctx.fill();
+        ctx.fillStyle = fg;
+        ctx.fillText(sym, x + 31, y + 33);
+      }
+
+      const link = document.getElementById('appleIcon');
+      if (link) link.href = c.toDataURL('image/png');
+    } catch (_) {}
+  }
+
+  function randInt(min, max) {
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = arr[i];
+      arr[i] = arr[j];
+      arr[j] = t;
+    }
+    return arr;
+  }
+
+  function cellKey(r, c) {
+    return r + ',' + c;
+  }
+
+  function verifyEq(a, op, b, res) {
+    if (!Number.isInteger(a) || !Number.isInteger(b) || !Number.isInteger(res)) return false;
+    if (a < 1 || b < 1 || res < 1) return false;
+    if (op === '+') return a + b === res;
+    if (op === '-') return a - b === res;
+    if (op === '*') return a * b === res;
+    if (op === '/') return a % b === 0 && a / b === res;
+    return false;
+  }
+
+  function makeSeedEquation(maxNum) {
+    const op = OPS[randInt(0, 3)];
+    if (op === '+') {
+      const a = randInt(2, Math.min(25, Math.floor(maxNum / 2)));
+      const b = randInt(2, Math.min(25, maxNum - a));
+      return { a, op, b, res: a + b };
+    }
+    if (op === '-') {
+      const b = randInt(2, Math.min(25, Math.floor(maxNum / 2)));
+      const res = randInt(2, Math.min(25, maxNum - b));
+      return { a: b + res, op, b, res };
+    }
+    if (op === '*') {
+      const a = randInt(2, 9);
+      const b = randInt(2, Math.min(9, Math.floor(maxNum / a)));
+      return { a, op, b, res: a * b };
+    }
+    const b = randInt(2, 9);
+    const res = randInt(2, Math.min(9, Math.floor(maxNum / b)));
+    return { a: b * res, op: '/', b, res };
+  }
+
+  function opBalanceBonus(op, opCounts, totalEqs) {
+    const targetShare = (op === '+' || op === '-') ? 0.28 : 0.22;
+    const actualShare = totalEqs > 0 ? opCounts[op] / totalEqs : 0;
+    return (targetShare - actualShare) * 32;
+  }
+
+  function solveSlot(vA, vB, vC, opCounts, totalEqs, maxNum) {
+    const out = [];
+    const addCandidate = (a, op, b, res, baseQ) => {
+      if (!verifyEq(a, op, b, res)) return;
+      if (a > maxNum || b > maxNum || res > maxNum) return;
+      let q = baseQ + opBalanceBonus(op, opCounts, totalEqs);
+      if ((op === '*' && (a === 1 || b === 1)) || (op === '/' && (b === 1 || res === 1))) {
+        q -= 28;
+      }
+      if (a > 40 || b > 40 || res > 60) q -= 4;
+      q += Math.random() * 6;
+      out.push({ a, op, b, res, q });
+    };
+
+    const hasA = vA !== null;
+    const hasB = vB !== null;
+    const hasC = vC !== null;
+    const fixed = (hasA ? 1 : 0) + (hasB ? 1 : 0) + (hasC ? 1 : 0);
+
+    if (fixed === 3) {
+      addCandidate(vA, '+', vB, vC, 20);
+      addCandidate(vA, '-', vB, vC, 20);
+      addCandidate(vA, '*', vB, vC, 22);
+      addCandidate(vA, '/', vB, vC, 22);
+    } else if (hasA && hasB) {
+      addCandidate(vA, '+', vB, vA + vB, 14);
+      addCandidate(vA, '-', vB, vA - vB, 14);
+      addCandidate(vA, '*', vB, vA * vB, 16);
+      if (vA % vB === 0) addCandidate(vA, '/', vB, vA / vB, 16);
+    } else if (hasA && hasC) {
+      addCandidate(vA, '+', vC - vA, vC, 14);
+      addCandidate(vA, '-', vA - vC, vC, 14);
+      if (vC % vA === 0) addCandidate(vA, '*', vC / vA, vC, 16);
+      if (vA % vC === 0) addCandidate(vA, '/', vA / vC, vC, 16);
+    } else if (hasB && hasC) {
+      addCandidate(vC - vB, '+', vB, vC, 14);
+      addCandidate(vB + vC, '-', vB, vC, 14);
+      if (vC % vB === 0) addCandidate(vC / vB, '*', vB, vC, 16);
+      addCandidate(vB * vC, '/', vB, vC, 16);
+    } else if (hasA) {
+      const maxAdd = Math.min(30, maxNum - vA);
+      if (maxAdd >= 1) {
+        const b = randInt(1, maxAdd);
+        addCandidate(vA, '+', b, vA + b, 8);
+      }
+      const maxSub = Math.min(30, vA - 1);
+      if (maxSub >= 1) {
+        const b = randInt(1, maxSub);
+        addCandidate(vA, '-', b, vA - b, 8);
+      }
+      const maxMul = Math.min(12, Math.floor(maxNum / vA));
+      if (vA >= 2 && maxMul >= 2) {
+        const b = randInt(2, maxMul);
+        addCandidate(vA, '*', b, vA * b, 10);
+      }
+      const divs = [];
+      const limit = Math.min(12, Math.floor(vA / 2));
+      for (let d = 2; d <= limit; d++) {
+        if (vA % d === 0) divs.push(d);
+      }
+      if (divs.length) {
+        const b = divs[randInt(0, divs.length - 1)];
+        addCandidate(vA, '/', b, vA / b, 10);
+      }
+    } else if (hasB) {
+      const maxAdd = Math.min(30, maxNum - vB);
+      if (maxAdd >= 1) {
+        const a = randInt(1, maxAdd);
+        addCandidate(a, '+', vB, a + vB, 8);
+      }
+      const maxRes = Math.min(30, maxNum - vB);
+      if (maxRes >= 1) {
+        const res = randInt(1, maxRes);
+        addCandidate(vB + res, '-', vB, res, 8);
+      }
+      const maxMul = Math.min(12, Math.floor(maxNum / vB));
+      if (vB >= 2 && maxMul >= 2) {
+        const a = randInt(2, maxMul);
+        addCandidate(a, '*', vB, a * vB, 10);
+      }
+      if (vB >= 2 && maxMul >= 2) {
+        const res = randInt(2, maxMul);
+        addCandidate(vB * res, '/', vB, res, 10);
+      }
+    } else if (hasC) {
+      if (vC >= 2) {
+        const a = randInt(1, vC - 1);
+        addCandidate(a, '+', vC - a, vC, 8);
+      }
+      const maxB = Math.min(30, maxNum - vC);
+      if (maxB >= 1) {
+        const b = randInt(1, maxB);
+        addCandidate(vC + b, '-', b, vC, 8);
+      }
+      const pairs = [];
+      for (let a = 2; a <= 12; a++) {
+        if (vC % a === 0) {
+          const b = vC / a;
+          if (b >= 2 && b <= 12) pairs.push([a, b]);
+        }
+      }
+      if (pairs.length) {
+        const pair = pairs[randInt(0, pairs.length - 1)];
+        addCandidate(pair[0], '*', pair[1], vC, 10);
+      }
+      const maxDiv = Math.min(12, Math.floor(maxNum / vC));
+      if (vC >= 2 && maxDiv >= 2) {
+        const b = randInt(2, maxDiv);
+        addCandidate(b * vC, '/', b, vC, 10);
+      }
+    }
+
+    if (!out.length) return null;
+    let best = out[0];
+    for (let i = 1; i < out.length; i++) {
+      if (out[i].q > best.q) best = out[i];
+    }
+    return best;
+  }
+
+  function buildLayout(dim, targetEq, maxNum, denseBias) {
+    const grid = Array.from({ length: dim }, () => Array(dim).fill(null));
+    const equations = [];
+    const opCounts = { '+': 0, '-': 0, '*': 0, '/': 0 };
+
+    let minR = dim, maxR = -1, minC = dim, maxC = -1;
+
+    function placeEquation(r, c, dir, sol) {
+      const dr = dir === 'V' ? 1 : 0;
+      const dc = dir === 'H' ? 1 : 0;
+      const eqIdx = equations.length;
+
+      const coords = [
+        [r, c],
+        [r + dr, c + dc],
+        [r + 2 * dr, c + 2 * dc],
+        [r + 3 * dr, c + 3 * dc],
+        [r + 4 * dr, c + 4 * dc]
+      ];
+
+      const numVals = [sol.a, sol.b, sol.res];
+      const numIndices = [0, 2, 4];
+
+      for (let i = 0; i < 3; i++) {
+        const [nr, nc] = coords[numIndices[i]];
+        if (!grid[nr][nc]) {
+          grid[nr][nc] = { type: 'num', value: numVals[i], hEq: null, vEq: null };
+        }
+        if (dir === 'H') grid[nr][nc].hEq = eqIdx;
+        else grid[nr][nc].vEq = eqIdx;
+      }
+
+      grid[coords[1][0]][coords[1][1]] = { type: 'op', value: sol.op, eq: eqIdx };
+      grid[coords[3][0]][coords[3][1]] = { type: 'eq', value: '=', eq: eqIdx };
+
+      opCounts[sol.op]++;
+      equations.push({
+        r, c, dir,
+        a: sol.a, op: sol.op, b: sol.b, res: sol.res,
+        cells: [coords[0], coords[2], coords[4]],
+        allCells: coords
+      });
+
+      if (r < minR) minR = r;
+      if (coords[4][0] > maxR) maxR = coords[4][0];
+      if (c < minC) minC = c;
+      if (coords[4][1] > maxC) maxC = coords[4][1];
+    }
+
+    const seedDir = Math.random() < 0.5 ? 'H' : 'V';
+    const centerEven = Math.floor(dim / 2) & ~1;
+    let startPos = Math.max(0, Math.floor((dim - 5) / 2) & ~1);
+    if (denseBias && dim >= 17) startPos = 6;
+
+    const seedR = seedDir === 'H' ? centerEven : startPos;
+    const seedC = seedDir === 'H' ? startPos : centerEven;
+    placeEquation(seedR, seedC, seedDir, makeSeedEquation(maxNum));
+
+    while (equations.length < targetEq) {
+      const candidates = [];
+
+      for (let dirIdx = 0; dirIdx < 2; dirIdx++) {
+        const dir = dirIdx === 0 ? 'H' : 'V';
+        const dr = dir === 'V' ? 1 : 0;
+        const dc = dir === 'H' ? 1 : 0;
+        const maxStartR = dir === 'V' ? dim - 5 : dim - 1;
+        const maxStartC = dir === 'H' ? dim - 5 : dim - 1;
+
+        for (let r = 0; r <= maxStartR; r += 2) {
+          for (let c = 0; c <= maxStartC; c += 2) {
+            if (grid[r + dr][c + dc] !== null) continue;
+            if (grid[r + 3 * dr][c + 3 * dc] !== null) continue;
+
+            const c0 = grid[r][c];
+            const c2 = grid[r + 2 * dr][c + 2 * dc];
+            const c4 = grid[r + 4 * dr][c + 4 * dc];
+
+            if (dir === 'H') {
+              if ((c0 && c0.hEq !== null) || (c2 && c2.hEq !== null) || (c4 && c4.hEq !== null)) continue;
+            } else {
+              if ((c0 && c0.vEq !== null) || (c2 && c2.vEq !== null) || (c4 && c4.vEq !== null)) continue;
+            }
+
+            const fixedCount = (c0 ? 1 : 0) + (c2 ? 1 : 0) + (c4 ? 1 : 0);
+            if (fixedCount === 0) continue;
+
+            const vA = c0 ? c0.value : null;
+            const vB = c2 ? c2.value : null;
+            const vC = c4 ? c4.value : null;
+
+            const sol = solveSlot(vA, vB, vC, opCounts, equations.length, maxNum);
+            if (!sol) continue;
+
+            const endR = r + 4 * dr;
+            const endC = c + 4 * dc;
+            const expand =
+              Math.max(0, minR - r) +
+              Math.max(0, endR - maxR) +
+              Math.max(0, minC - c) +
+              Math.max(0, endC - maxC);
+
+            let score = sol.q;
+            if (fixedCount === 3) score += 62;
+            else if (fixedCount === 2) score += 34;
+
+            score -= expand * 4.5;
+
+            if (denseBias) {
+              const along = dir === 'H' ? c : r;
+              if (along % 6 === 0) score += 10;
+            }
+
+            score += Math.random() * 14;
+            candidates.push({ r, c, dir, sol, score });
+          }
+        }
+      }
+
+      if (!candidates.length) break;
+
+      candidates.sort((x, y) => y.score - x.score);
+      const pick = candidates[randInt(0, Math.min(2, candidates.length - 1))];
+      placeEquation(pick.r, pick.c, pick.dir, pick.sol);
+    }
+
+    const rows = maxR - minR + 1;
+    const cols = maxC - minC + 1;
+    const trimmed = Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: cols }, (_, c) => grid[r + minR][c + minC])
+    );
+
+    const shiftedEqs = equations.map((eq, idx) => ({
+      idx,
+      dir: eq.dir,
+      a: eq.a,
+      op: eq.op,
+      b: eq.b,
+      res: eq.res,
+      cells: eq.cells.map(([rr, cc]) => [rr - minR, cc - minC]),
+      allCells: eq.allCells.map(([rr, cc]) => [rr - minR, cc - minC])
+    }));
+
+    return { rows, cols, grid: trimmed, equations: shiftedEqs };
+  }
+
+  function isLogicallySolvable(hiddenSet, eqKeyTriples, totalNumCells) {
+    const known = new Set();
+    for (let i = 0; i < totalNumCells.length; i++) {
+      const k = totalNumCells[i];
+      if (!hiddenSet.has(k)) known.add(k);
+    }
+
+    let progress = true;
+    while (progress) {
+      progress = false;
+      for (let i = 0; i < eqKeyTriples.length; i++) {
+        const tri = eqKeyTriples[i];
+        const k0 = known.has(tri[0]);
+        const k1 = known.has(tri[1]);
+        const k2 = known.has(tri[2]);
+        const cnt = (k0 ? 1 : 0) + (k1 ? 1 : 0) + (k2 ? 1 : 0);
+        if (cnt === 2) {
+          if (!k0) known.add(tri[0]);
+          else if (!k1) known.add(tri[1]);
+          else known.add(tri[2]);
+          progress = true;
+        }
+      }
+    }
+    return known.size === totalNumCells.length;
+  }
+
+  function createMask(layout, diffKey) {
+    const numKeys = [];
+    const cellToEqs = new Map();
+
+    for (let r = 0; r < layout.rows; r++) {
+      for (let c = 0; c < layout.cols; c++) {
+        const cell = layout.grid[r][c];
+        if (cell && cell.type === 'num') {
+          const k = cellKey(r, c);
+          numKeys.push(k);
+          const list = [];
+          if (cell.hEq !== null) list.push(cell.hEq);
+          if (cell.vEq !== null) list.push(cell.vEq);
+          cellToEqs.set(k, list);
+        }
+      }
+    }
+
+    const eqKeyTriples = layout.equations.map(eq =>
+      eq.cells.map(([r, c]) => cellKey(r, c))
+    );
+
+    let bestMaxMask = new Set();
+    const trials = diffKey === 'hard' ? 16 : 8;
+    for (let t = 0; t < trials; t++) {
+      const order = shuffle(numKeys.slice());
+      const mask = new Set();
+      for (let i = 0; i < order.length; i++) {
+        const k = order[i];
+        mask.add(k);
+        if (!isLogicallySolvable(mask, eqKeyTriples, numKeys)) {
+          mask.delete(k);
+        }
+      }
+      if (mask.size > bestMaxMask.size) {
+        bestMaxMask = mask;
+      }
+    }
+
+    if (diffKey === 'hard') return bestMaxMask;
+
+    const ratio = diffKey === 'easy' ? 0.38 : 0.65;
+    const target = Math.max(2, Math.round(bestMaxMask.size * ratio));
+    const mask = new Set();
+    const eqBlankCounts = new Array(layout.equations.length).fill(0);
+    const pool = shuffle(numKeys.slice());
+
+    const maxBlanksPerEq = diffKey === 'easy' ? 1 : 2;
+    for (let pass = 0; pass < 2 && mask.size < target; pass++) {
+      for (let i = 0; i < pool.length && mask.size < target; i++) {
+        const k = pool[i];
+        if (mask.has(k)) continue;
+        const eqs = cellToEqs.get(k);
+        if (pass === 0) {
+          let tooMany = false;
+          for (let j = 0; j < eqs.length; j++) {
+            if (eqBlankCounts[eqs[j]] >= maxBlanksPerEq) {
+              tooMany = true;
+              break;
+            }
+          }
+          if (tooMany) continue;
+        }
+
+        mask.add(k);
+        if (isLogicallySolvable(mask, eqKeyTriples, numKeys)) {
+          for (let j = 0; j < eqs.length; j++) eqBlankCounts[eqs[j]]++;
+        } else {
+          mask.delete(k);
+        }
+      }
+    }
+
+    return mask;
+  }
+
+  function generatePuzzle(sizeKey, diffKey) {
+    const cfg = SIZE_CONFIG[sizeKey] || SIZE_CONFIG.medium;
+    const targetEq = randInt(cfg.minEq, cfg.maxEq);
+    const denseBias = sizeKey === 'large';
+
+    let bestLayout = null;
+
+    for (let d = 0; d < cfg.dims.length; d++) {
+      const dim = cfg.dims[d];
+      const attempts = d === 0 ? 35 : 45;
+      for (let a = 0; a < attempts; a++) {
+        const layout = buildLayout(dim, targetEq, cfg.maxNum, denseBias);
+        if (!bestLayout || layout.equations.length > bestLayout.equations.length) {
+          bestLayout = layout;
+        }
+        if (layout.equations.length >= cfg.minEq && layout.equations.length <= cfg.maxEq) {
+          if (layout.equations.length === targetEq || a >= 18) {
+            bestLayout = layout;
+            d = cfg.dims.length;
+            break;
+          }
+        }
+      }
+    }
+
+    const mask = createMask(bestLayout, diffKey);
+    const editableKeys = [];
+
+    for (let r = 0; r < bestLayout.rows; r++) {
+      for (let c = 0; c < bestLayout.cols; c++) {
+        const cell = bestLayout.grid[r][c];
+        if (cell && cell.type === 'num') {
+          const k = cellKey(r, c);
+          cell.editable = mask.has(k);
+          if (cell.editable) editableKeys.push(k);
+        }
+      }
+    }
+
+    bestLayout.editableKeys = editableKeys;
+    return bestLayout;
+  }
+
+  function fitBoard() {
+    if (!puzzle) return;
+    const availW = stageEl.clientWidth - 16;
+    const availH = stageEl.clientHeight - 12;
+    if (availW <= 0 || availH <= 0) return;
+
+    const borderPad = 4;
+    const gapW = puzzle.cols - 1;
+    const gapH = puzzle.rows - 1;
+
+    const cellW = Math.floor((availW - borderPad - gapW) / puzzle.cols);
+    const cellH = Math.floor((availH - borderPad - gapH) / puzzle.rows);
+    const cellSize = Math.max(14, Math.min(54, cellW, cellH));
+    const fontSize = Math.max(10, Math.floor(cellSize * 0.48));
+
+    boardEl.style.setProperty('--cell', cellSize + 'px');
+    boardEl.style.setProperty('--font', fontSize + 'px');
+  }
+
+  function renderBoard() {
+    boardEl.innerHTML = '';
+    cellEls.clear();
+    boardEl.style.gridTemplateColumns = `repeat(${puzzle.cols}, var(--cell))`;
+
+    const frag = document.createDocumentFragment();
+
+    for (let r = 0; r < puzzle.rows; r++) {
+      for (let c = 0; c < puzzle.cols; c++) {
+        const data = puzzle.grid[r][c];
+        const el = document.createElement('div');
+        const k = cellKey(r, c);
+
+        if (!data) {
+          el.className = 'cell wall';
+          el.setAttribute('aria-hidden', 'true');
+        } else if (data.type === 'op') {
+          el.className = 'cell op';
+          el.textContent = OP_SYMBOL[data.value];
+        } else if (data.type === 'eq') {
+          el.className = 'cell op';
+          el.textContent = '=';
+        } else if (!data.editable) {
+          el.className = 'cell given';
+          el.textContent = String(data.value);
+        } else {
+          el.className = 'cell editable';
+          el.dataset.key = k;
+          el.setAttribute('role', 'gridcell');
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('aria-label', `Пустая клетка, строка ${r + 1}, столбец ${c + 1}`);
+        }
+
+        cellEls.set(k, el);
+        frag.appendChild(el);
+      }
+    }
+
+    boardEl.appendChild(frag);
+    fitBoard();
+    updateVisuals();
+  }
+
+  function getPeerKeys(key) {
+    const peers = new Set();
+    if (!key || !puzzle) return peers;
+    const [r, c] = key.split(',').map(Number);
+    const cell = puzzle.grid[r][c];
+    if (!cell || cell.type !== 'num') return peers;
+
+    const eqIds = [];
+    if (cell.hEq !== null) eqIds.push(cell.hEq);
+    if (cell.vEq !== null) eqIds.push(cell.vEq);
+
+    for (let i = 0; i < eqIds.length; i++) {
+      const eq = puzzle.equations[eqIds[i]];
+      for (let j = 0; j < eq.allCells.length; j++) {
+        peers.add(cellKey(eq.allCells[j][0], eq.allCells[j][1]));
+      }
+    }
+    return peers;
+  }
+
+  function updateVisuals() {
+    if (!puzzle) return;
+    const peers = isSolved ? new Set() : getPeerKeys(selectedKey);
+
+    for (const [k, el] of cellEls.entries()) {
+      el.classList.toggle('peer', peers.has(k) && k !== selectedKey);
+      el.classList.toggle('selected', !isSolved && k === selectedKey);
+      el.classList.toggle('error', errorKeys.has(k));
+      el.classList.toggle('solved', isSolved && el.classList.contains('editable'));
+
+      if (el.classList.contains('editable')) {
+        const val = userValues.get(k) || '';
+        el.textContent = val;
+        el.classList.toggle('len3', val.length >= 3);
+      }
+    }
+
+    updateStatus();
+  }
+
+  function updateStatus() {
+    if (!puzzle) return;
+    const total = puzzle.editableKeys.length;
+    let filled = 0;
+    for (let i = 0; i < total; i++) {
+      if ((userValues.get(puzzle.editableKeys[i]) || '').length > 0) filled++;
+    }
+
+    statusBar.className = 'statusbar';
+    if (isSolved) {
+      statusBar.classList.add('win');
+      statusBar.textContent = 'Кроссворд решён!';
+    } else if (errorKeys.size > 0) {
+      statusBar.classList.add('error');
+      statusBar.textContent = 'Есть ошибки — проверьте выделенные клетки';
+    } else {
+      statusBar.textContent = `Уравнений: ${puzzle.equations.length} · Заполнено: ${filled} из ${total}`;
+    }
+  }
+
+  function validateIfComplete() {
+    if (!puzzle) return;
+    for (let i = 0; i < puzzle.editableKeys.length; i++) {
+      const val = userValues.get(puzzle.editableKeys[i]);
+      if (!val || val.length === 0) {
+        errorKeys.clear();
+        return;
+      }
+    }
+
+    let allValid = true;
+    const brokenEqCells = new Set();
+
+    for (let i = 0; i < puzzle.equations.length; i++) {
+      const eq = puzzle.equations[i];
+      const vals = eq.cells.map(([r, c]) => {
+        const cell = puzzle.grid[r][c];
+        if (!cell.editable) return cell.value;
+        const raw = userValues.get(cellKey(r, c));
+        return raw ? parseInt(raw, 10) : NaN;
+      });
+      if (!verifyEq(vals[0], eq.op, vals[1], vals[2])) {
+        allValid = false;
+        for (let j = 0; j < eq.cells.length; j++) {
+          const [r, c] = eq.cells[j];
+          if (puzzle.grid[r][c].editable) brokenEqCells.add(cellKey(r, c));
+        }
+      }
+    }
+
+    if (allValid) {
+      isSolved = true;
+      selectedKey = null;
+      errorKeys.clear();
+      return;
+    }
+
+    errorKeys.clear();
+    for (let i = 0; i < puzzle.editableKeys.length; i++) {
+      const k = puzzle.editableKeys[i];
+      const [r, c] = k.split(',').map(Number);
+      const expected = puzzle.grid[r][c].value;
+      const actual = parseInt(userValues.get(k), 10);
+      if (actual !== expected) errorKeys.add(k);
+    }
+
+    if (errorKeys.size === 0) {
+      for (const k of brokenEqCells) errorKeys.add(k);
+    }
+  }
+
+  function handleDigit(digit) {
+    if (isSolved || !puzzle) return;
+    if (!selectedKey) {
+      selectedKey = puzzle.editableKeys.find(k => !(userValues.get(k) || '').length) || puzzle.editableKeys[0];
+    }
+    if (!selectedKey) return;
+
+    const cur = userValues.get(selectedKey) || '';
+    let next;
+    if (cur === '0') next = digit;
+    else if (cur.length < 3) next = cur + digit;
+    else return;
+
+    userValues.set(selectedKey, next);
+    errorKeys.clear();
+    validateIfComplete();
+    updateVisuals();
+  }
+
+  function handleBackspace(clearAll = false) {
+    if (isSolved || !puzzle || !selectedKey) return;
+    const cur = userValues.get(selectedKey) || '';
+    if (!cur) return;
+
+    const next = clearAll ? '' : cur.slice(0, -1);
+    if (next) userValues.set(selectedKey, next);
+    else userValues.delete(selectedKey);
+
+    errorKeys.clear();
+    validateIfComplete();
+    updateVisuals();
+  }
+
+  function moveSelection(dir) {
+    if (isSolved || !puzzle || !puzzle.editableKeys.length) return;
+    if (!selectedKey) {
+      selectedKey = puzzle.editableKeys[0];
+      updateVisuals();
+      return;
+    }
+
+    if (dir === 'next' || dir === 'prev') {
+      const idx = puzzle.editableKeys.indexOf(selectedKey);
+      const step = dir === 'next' ? 1 : -1;
+      selectedKey = puzzle.editableKeys[(idx + step + puzzle.editableKeys.length) % puzzle.editableKeys.length];
+      updateVisuals();
+      return;
+    }
+
+    const [sr, sc] = selectedKey.split(',').map(Number);
+    let bestKey = null;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < puzzle.editableKeys.length; i++) {
+      const k = puzzle.editableKeys[i];
+      if (k === selectedKey) continue;
+      const [r, c] = k.split(',').map(Number);
+      const dr = r - sr;
+      const dc = c - sc;
+
+      let primary = 0;
+      let cross = 0;
+      if (dir === 'up') {
+        if (dr >= 0) continue;
+        primary = -dr; cross = Math.abs(dc);
+      } else if (dir === 'down') {
+        if (dr <= 0) continue;
+        primary = dr; cross = Math.abs(dc);
+      } else if (dir === 'left') {
+        if (dc >= 0) continue;
+        primary = -dc; cross = Math.abs(dr);
+      } else if (dir === 'right') {
+        if (dc <= 0) continue;
+        primary = dc; cross = Math.abs(dr);
+      }
+
+      const score = primary + cross * 2.5;
+      if (score < bestScore) {
+        bestScore = score;
+        bestKey = k;
+      }
+    }
+
+    if (bestKey) {
+      selectedKey = bestKey;
+      updateVisuals();
+    }
+  }
+
+  function startNewGame() {
+    const sizeKey = sizeSelect.value;
+    const diffKey = diffSelect.value;
+    savePrefs();
+
+    isSolved = false;
+    userValues.clear();
+    errorKeys.clear();
+    puzzle = generatePuzzle(sizeKey, diffKey);
+    selectedKey = puzzle.editableKeys[0] || null;
+    renderBoard();
+  }
+
+  function applyTheme(nextTheme) {
+    theme = nextTheme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    themeBtn.innerHTML = theme === 'dark' ? ICON_SUN : ICON_MOON;
+    themeBtn.setAttribute('aria-label', theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', theme === 'dark' ? '#000000' : '#ffffff');
+    }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem('mcw_prefs', JSON.stringify({
+        size: sizeSelect.value,
+        diff: diffSelect.value,
+        theme
+      }));
+    } catch (_) {}
+  }
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem('mcw_prefs');
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (p.size && SIZE_CONFIG[p.size]) sizeSelect.value = p.size;
+      if (p.diff && ['easy', 'medium', 'hard'].includes(p.diff)) diffSelect.value = p.diff;
+      if (p.theme === 'dark' || p.theme === 'light') theme = p.theme;
+    } catch (_) {}
+  }
+
+  boardEl.addEventListener('click', (e) => {
+    if (isSolved) return;
+    const cell = e.target.closest('.cell.editable');
+    if (!cell) return;
+    selectedKey = cell.dataset.key;
+    updateVisuals();
+  });
+
+  keypadEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.key');
+    if (!btn) return;
+    const key = btn.dataset.key;
+    if (key === 'back') handleBackspace(false);
+    else handleDigit(key);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'SELECT') return;
+
+    if (e.key >= '0' && e.key <= '9') {
+      e.preventDefault();
+      handleDigit(e.key);
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      handleBackspace(false);
+    } else if (e.key === 'Delete') {
+      e.preventDefault();
+      handleBackspace(true);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      moveSelection('up');
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      moveSelection('down');
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      moveSelection('left');
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      moveSelection('right');
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      moveSelection(e.shiftKey ? 'prev' : 'next');
+    }
+  });
+
+  themeBtn.addEventListener('click', () => {
+    applyTheme(theme === 'dark' ? 'light' : 'dark');
+    savePrefs();
+  });
+
+  newGameBtn.addEventListener('click', () => {
+    newGameBtn.blur();
+    startNewGame();
+  });
+
+  sizeSelect.addEventListener('change', () => {
+    sizeSelect.blur();
+    startNewGame();
+  });
+
+  diffSelect.addEventListener('change', () => {
+    diffSelect.blur();
+    startNewGame();
+  });
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(fitBoard).observe(stageEl);
+  }
+  window.addEventListener('resize', fitBoard);
+
+  // Register offline Service Worker
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  initAppleTouchIcon();
+  loadPrefs();
+  applyTheme(theme);
+  startNewGame();
+})();
+</script>
+</body>
+</html>
