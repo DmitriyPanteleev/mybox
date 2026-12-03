@@ -1,4 +1,4 @@
-const CACHE_NAME = 'math-crossword-v1';
+const CACHE_NAME = 'math-crossword-v3';
 const ASSETS = [
   './',
   './index.html',
