@@ -314,8 +314,8 @@
     align-items: center;
     justify-content: center;
     padding: 4px 8px 8px;
-    overflow: auto;
-    touch-action: pan-x pan-y;
+    overflow: hidden;
+    touch-action: none;
   }
 
   .board {
@@ -327,7 +327,8 @@
     overflow: hidden;
     --cell: 32px;
     --font: 15px;
-    margin: auto;
+    transform: translate(0, 0);
+    will-change: transform;
   }
 
   .cell {
@@ -566,10 +567,13 @@
   let pinchStartZoom = 1;
   let panStartX = 0;
   let panStartY = 0;
-  let panBaseLeft = 0;
-  let panBaseTop = 0;
+  let panStartBoardX = 0;
+  let panStartBoardY = 0;
+  let boardPanX = 0;
+  let boardPanY = 0;
   let isPanning = false;
   let suppressTapUntil = 0;
+  let isGenerating = false;
 
   // Generate crisp 180x180 PNG apple-touch-icon so iOS Home Screen shows a sharp icon
   function initAppleTouchIcon() {
@@ -1005,9 +1009,15 @@
     return known.size === numKeys.length;
   }
 
-  function createMask(layout, targetBlanks) {
+  function delayTick() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  async function createMask(layout, targetBlanks, maxMs) {
     const numKeys = [];
     const eqKeys = layout.equations.map((eq) => eq.cells.map(([r, c]) => cellKey(r, c)));
+    const started = Date.now();
+    let checks = 0;
 
     for (let r = 0; r < layout.rows; r++) {
       for (let c = 0; c < layout.cols; c++) {
@@ -1021,6 +1031,7 @@
     let bestMask = new Set();
     const trials = 12;
     for (let t = 0; t < trials; t++) {
+      if (Date.now() - started > maxMs) break;
       const order = shuffle(numKeys.slice()).sort((a, b) => {
         const da = (layout.keyDegrees.get(b) || 0) - (layout.keyDegrees.get(a) || 0);
         if (da !== 0) return da;
@@ -1028,6 +1039,11 @@
       });
       const mask = new Set();
       for (let i = 0; i < order.length && mask.size < targetBlanks; i++) {
+        checks++;
+        if (checks % 26 === 0) {
+          await delayTick();
+          if (Date.now() - started > maxMs) break;
+        }
         const k = order[i];
         mask.add(k);
         if (!isDeterministicallySolvable(layout, mask, numKeys, eqKeys)) {
@@ -1081,28 +1097,49 @@
     return clampNum(Math.round(total * blanksValue / 100), 1, Math.max(1, total - 1));
   }
 
-  function generatePuzzle(eqCountRaw, blanksRaw) {
+  async function generatePuzzle(eqCountRaw, blanksRaw) {
     const settings = normalizeSettings(eqCountRaw, blanksRaw);
     let bestLayout = null;
     let bestScore = -Infinity;
+    const started = Date.now();
+    const softLimitMs = 3200;
+    let attempts = 0;
 
     const dims = pickDims(settings.eqCount);
     for (let d = 0; d < dims.length; d++) {
       for (let a = 0; a < 22; a++) {
+        attempts++;
+        if (attempts % 3 === 0) await delayTick();
+        if (Date.now() - started > softLimitMs && bestLayout) break;
         const layout = buildLayout(dims[d], settings.eqCount);
         if (layout.equations.length !== settings.eqCount) continue;
         buildMetadata(layout);
-        const targetBlanks = calcTargetBlanks(layout, settings.blanksValue);
-        const mask = createMask(layout, targetBlanks);
-        const score = (mask.size === targetBlanks ? 2000 : 0) + mask.size + layout.threeTermCount * 2;
+        const requestedTarget = calcTargetBlanks(layout, settings.blanksValue);
+
+        let targetBlanks = requestedTarget;
+        let mask = await createMask(layout, targetBlanks, 900);
+        while (mask.size < targetBlanks && targetBlanks > 1) {
+          targetBlanks = Math.max(1, targetBlanks - 2);
+          const retryMask = await createMask(layout, targetBlanks, 420);
+          if (retryMask.size >= mask.size) mask = retryMask;
+          if (Date.now() - started > softLimitMs) break;
+          if (mask.size >= targetBlanks) break;
+        }
+
+        const score =
+          (mask.size === requestedTarget ? 2200 : 0) +
+          mask.size * 3 +
+          layout.threeTermCount * 2 -
+          Math.abs(requestedTarget - mask.size) * 5;
 
         if (score > bestScore) {
           bestScore = score;
-          bestLayout = { layout, mask, targetBlanks, settings };
+          bestLayout = { layout, mask, targetBlanks: requestedTarget, settings };
         }
-        if (mask.size === targetBlanks) break;
+        if (mask.size === requestedTarget) break;
       }
       if (bestLayout && bestLayout.mask.size === bestLayout.targetBlanks) break;
+      if (Date.now() - started > softLimitMs && bestLayout) break;
     }
 
     if (!bestLayout) throw new Error('Не удалось сгенерировать кроссворд');
@@ -1145,6 +1182,30 @@
 
     boardEl.style.setProperty('--cell', cellSize + 'px');
     boardEl.style.setProperty('--font', fontSize + 'px');
+    clampBoardPan();
+    applyBoardPan();
+  }
+
+  function getPanLimits() {
+    const maxX = Math.max(0, Math.round((boardEl.offsetWidth - stageEl.clientWidth) / 2));
+    const maxY = Math.max(0, Math.round((boardEl.offsetHeight - stageEl.clientHeight) / 2));
+    return { maxX, maxY };
+  }
+
+  function clampBoardPan() {
+    const lim = getPanLimits();
+    boardPanX = clampNum(boardPanX, -lim.maxX, lim.maxX);
+    boardPanY = clampNum(boardPanY, -lim.maxY, lim.maxY);
+  }
+
+  function applyBoardPan() {
+    boardEl.style.transform = 'translate(' + boardPanX + 'px,' + boardPanY + 'px)';
+  }
+
+  function resetBoardPan() {
+    boardPanX = 0;
+    boardPanY = 0;
+    applyBoardPan();
   }
 
   function renderBoard() {
@@ -1391,27 +1452,41 @@
     }
   }
 
-  function startNewGame() {
+  async function startNewGame() {
+    if (isGenerating) return;
     const eqCount = eqCountInput.value;
     const blanksValue = blanksInput.value;
     savePrefs();
 
+    isGenerating = true;
+    newGameBtn.disabled = true;
+    eqCountInput.disabled = true;
+    blanksInput.disabled = true;
+    statusBar.className = 'statusbar';
+    statusBar.textContent = 'Генерация кроссворда...';
+
     isSolved = false;
     boardZoom = 1;
+    resetBoardPan();
     userValues.clear();
     errorKeys.clear();
     try {
-      puzzle = generatePuzzle(eqCount, blanksValue);
+      puzzle = await generatePuzzle(eqCount, blanksValue);
     } catch (err) {
       console.error(err);
       statusBar.className = 'statusbar error';
       statusBar.textContent = 'Не удалось создать кроссворд. Попробуйте другие параметры.';
       return;
+    } finally {
+      isGenerating = false;
+      newGameBtn.disabled = false;
+      eqCountInput.disabled = false;
+      blanksInput.disabled = false;
     }
+
     selectedKey = puzzle.editableKeys[0] || null;
     renderBoard();
-    stageEl.scrollTop = 0;
-    stageEl.scrollLeft = 0;
+    resetBoardPan();
   }
 
   function applyTheme(nextTheme) {
@@ -1572,7 +1647,8 @@
   });
 
   eqCountInput.addEventListener('change', () => {
-    startNewGame();
+    eqCountInput.value = String(clampNum(parseInt(eqCountInput.value, 10) || 32, MIN_EQ_COUNT, MAX_EQ_COUNT));
+    updateSliderLabels();
   });
 
   blanksInput.addEventListener('input', () => {
@@ -1581,7 +1657,8 @@
   });
 
   blanksInput.addEventListener('change', () => {
-    startNewGame();
+    blanksInput.value = String(clampNum(parseInt(blanksInput.value, 10) || 45, 30, 70));
+    updateSliderLabels();
   });
 
   stageEl.addEventListener('wheel', (e) => {
@@ -1604,8 +1681,8 @@
     if (e.touches.length === 1 && boardZoom > 1) {
       panStartX = e.touches[0].clientX;
       panStartY = e.touches[0].clientY;
-      panBaseLeft = stageEl.scrollLeft;
-      panBaseTop = stageEl.scrollTop;
+      panStartBoardX = boardPanX;
+      panStartBoardY = boardPanY;
       isPanning = false;
     }
   }, { passive: true });
@@ -1627,8 +1704,10 @@
       if (!isPanning && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) isPanning = true;
       if (isPanning) {
         e.preventDefault();
-        stageEl.scrollLeft = panBaseLeft - dx;
-        stageEl.scrollTop = panBaseTop - dy;
+        boardPanX = panStartBoardX + dx;
+        boardPanY = panStartBoardY + dy;
+        clampBoardPan();
+        applyBoardPan();
       }
     }
   }, { passive: false });
